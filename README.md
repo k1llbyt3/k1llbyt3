@@ -29,8 +29,12 @@ I like building things that make complicated systems easier to inspect, trust an
 Here are six projects that best represent my work and development experience. Each repository includes a detailed overview and setup instructions.
 
 <!-- BEGIN FEATURED_BUILDS -->
-<p align="center"><sub>My public projects will appear here after the first profile update.</sub></p>
-<p align="center"><a href="https://github.com/k1llbyt3?tab=repositories"><strong>VIEW ALL REPOSITORIES &nbsp;→</strong></a></p>
+<table>
+<tr><td width="50%"><a href="https://github.com/k1llbyt3/citewise"><img src="profile/repositories/repo-01.gif?v=20261202" alt="citewise repository card" width="100%" /></a><p>A lightweight PDF question-answering system that uses hybrid search and RAG to generate grounded answers with source citations. Supports text-based and scanned PDFs with OCR, helping users find reliable answers from their documents.</p></td><td width="50%"><a href="https://github.com/k1llbyt3/onehealth"><img src="profile/repositories/repo-02.gif?v=20261202" alt="onehealth repository card" width="100%" /></a><p>OneHealth is an AI-powered digital health passport that securely centralizes medical records, enables consent-based doctor access, and provides emergency health information, medication reminders, and AI-assisted health report analysis.</p></td></tr>
+<tr><td width="50%"><a href="https://github.com/k1llbyt3/Syntriage"><img src="profile/repositories/repo-03.gif?v=20261202" alt="Syntriage repository card" width="100%" /></a><p>🏥 Syntriage: A smart AI platform for clinical intake. It uses multiple agents to automate patient triage, medical history, and scheduling—complete with a safety-first emergency bypass. Modern, secure, and built for real-world healthcare. 🚀</p></td><td width="50%"><a href="https://github.com/k1llbyt3/trustwrite-ai"><img src="profile/repositories/repo-04.gif?v=20261202" alt="trustwrite-ai repository card" width="100%" /></a><p>TrustWrite AI is a machine learning-powered admissions essay analyzer that estimates AI-generated content, evaluates writing quality, and provides sentence-level explanations using stylometric analysis, without relying on external generative LLM APIs.</p></td></tr>
+<tr><td width="50%"><a href="https://github.com/k1llbyt3/KindConnect"><img src="profile/repositories/repo-05.gif?v=20261202" alt="KindConnect repository card" width="100%" /></a><p>KindConnect is an AI-powered NGO resource coordination and emergency triage platform featuring intelligent volunteer matching, crisis analysis, resource planning, burnout detection, and automated impact report generation using Gemini AI and Firebase.</p></td><td width="50%"><a href="https://github.com/k1llbyt3/AlgoTix"><img src="profile/repositories/repo-06.gif?v=20261202" alt="AlgoTix repository card" width="100%" /></a><p>A decentralized event ticketing platform built on the Algorand blockchain using NFTs (ASAs) for secure ticket ownership, transparent transfers, and fraud prevention. Features smart contracts, React integration, and Pera Wallet connectivity for ticket purchases and blockchain-based entry verification.</p></td></tr>
+</table>
+<p align="center"><a href="https://github.com/k1llbyt3?tab=repositories"><strong>VIEW ALL 15 REPOSITORIES &nbsp;→</strong></a></p>
 <!-- END FEATURED_BUILDS -->
 
 ### Contributions
@@ -50,7 +54,7 @@ Here are six projects that best represent my work and development experience. Ea
 ### GitHub achievements
 
 <!-- BEGIN ACHIEVEMENTS -->
-<p align="center"><sub>Only badges actually awarded and shown by GitHub appear here.</sub></p>
+<p align="center"><sub>No public achievements are currently visible. <a href="https://github.com/k1llbyt3?tab=achievements">View achievements on GitHub</a></sub></p>
 <!-- END ACHIEVEMENTS -->
 
 ### The work behind the interface
@@ -76,7 +80,7 @@ That principle carries across the things I build — document tools, security wo
 ### A note from the terminal
 
 <!-- BEGIN TERMINAL_NOTE -->
-<p align="center"><img src="assets/terminal-note.gif?v=20261202" alt="Animated K1LLBYT3 terminal displaying a daily developer note." width="100%" /></p>
+<p align="center"><img src="assets/terminal-note.gif?v=20261202" alt="Animated terminal note: A clear boundary between data and presentation prevents quiet bugs." width="100%" /></p>
 <!-- END TERMINAL_NOTE -->
 
 <p align="center">
