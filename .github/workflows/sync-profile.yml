@@ -31,6 +31,8 @@ jobs:
           GITHUB_USERNAME: ${{ github.repository_owner }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/sync_profile.py
+      - name: Verify generated profile
+        run: python verify_package.py
       - name: Save refreshed profile
         run: |
           git config user.name "github-actions[bot]"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+import hashlib
 import json
 import os
 import re
@@ -180,7 +181,7 @@ def fetch_repositories(username: str) -> list[dict[str, Any]]:
     repos = []
     for repo in raw:
         owner = str((repo.get("owner") or {}).get("login") or username)
-        if repo.get("private") or repo.get("fork") or repo.get("archived") or owner.casefold() != username.casefold():
+        if repo.get("private") or owner.casefold() != username.casefold():
             continue
         if str(repo.get("name") or "").casefold() == username.casefold():
             continue
@@ -192,6 +193,8 @@ def fetch_repositories(username: str) -> list[dict[str, Any]]:
             "language": repo.get("language"),
             "stars": int(repo.get("stargazers_count") or 0),
             "forks": int(repo.get("forks_count") or 0),
+            "fork": bool(repo.get("fork")),
+            "archived": bool(repo.get("archived")),
             "pushed_at": repo.get("pushed_at"),
             "updated_at": repo.get("updated_at"),
             "default_branch": repo.get("default_branch"),
@@ -202,28 +205,52 @@ def fetch_repositories(username: str) -> list[dict[str, Any]]:
 
 
 class AchievementImageParser(HTMLParser):
-    """Collect only badge images actually present on the public GitHub profile."""
+    """Read only official GitHub achievement artwork from image attributes."""
+
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.badges: dict[str, dict[str, str]] = {}
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag.lower() != "img":
+    def _add_candidate(self, candidate: str, attrs: dict[str, str]) -> None:
+        value = html.unescape(candidate.strip().strip('"').strip("'"))
+        value = value.replace("\\/", "/").replace("\\u0026", "&")
+        if not value:
             return
-        values = {key.lower(): value or "" for key, value in attrs}
-        src = html.unescape(values.get("src") or values.get("data-src") or "")
-        if not src and values.get("srcset"):
-            src = html.unescape(values["srcset"].split(",", 1)[0].strip().split(" ", 1)[0])
-        match = re.search(r"(?:github\.githubassets\.com|github\.com)/images/modules/profile/achievements/([a-z0-9-]+\.(?:png|svg))", src, re.IGNORECASE)
+        parsed = urllib.parse.urlsplit(value)
+        host = (parsed.hostname or "").casefold()
+        if host and host not in {"github.githubassets.com", "github.com"}:
+            return
+        path = parsed.path if host else value.split("?", 1)[0].split("#", 1)[0]
+        match = re.search(
+            r"(?:^|/)images/modules/profile/achievements/([a-z0-9-]+\.(?:png|svg))$",
+            path,
+            re.IGNORECASE,
+        )
         if not match:
             return
         filename = match.group(1)
         slug = filename.rsplit(".", 1)[0]
-        title = values.get("title") or values.get("alt") or slug.replace("-", " ").title()
-        if not src.startswith("https://"):
-            src = "https://github.githubassets.com/images/modules/profile/achievements/" + filename
-        self.badges[slug] = {"name": title.strip(), "url": src, "slug": slug}
+        title = attrs.get("title") or attrs.get("alt") or slug.replace("-", " ").title()
+        self.badges[slug] = {
+            "name": title.strip(),
+            "url": "https://github.githubassets.com/images/modules/profile/achievements/" + filename,
+            "slug": slug,
+        }
 
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() not in {"img", "source"}:
+            return
+        values = {key.lower(): html.unescape(value or "") for key, value in attrs}
+        for key in (
+            "src", "data-src", "data-lazy-src", "data-original", "srcset",
+            "data-srcset", "data-lazy-srcset",
+        ):
+            raw = values.get(key, "")
+            if not raw:
+                continue
+            candidates = raw.split(",") if "srcset" in key else [raw]
+            for candidate in candidates:
+                self._add_candidate(candidate.strip().split(" ", 1)[0], values)
 
 
 class PinnedRepositoryParser(HTMLParser):
@@ -283,64 +310,78 @@ def pinned_repository_names(username: str, profile_html: str | None) -> list[str
 
 
 def select_featured_repositories(repositories: list[dict[str, Any]], pinned_names: list[str]) -> list[dict[str, Any]]:
-    """Prefer the owner's pinned order; otherwise use GitHub star/activity ranking."""
+    """Return only pinned repositories in the exact order supplied by GitHub."""
     by_name = {str(repo.get("name", "")).casefold(): repo for repo in repositories}
     featured: list[dict[str, Any]] = []
-    used: set[str] = set()
-    for name in pinned_names:
-        repo = by_name.get(name.casefold())
-        if repo and repo.get("full_name", "").casefold() not in used:
-            featured.append(repo)
-            used.add(repo.get("full_name", "").casefold())
-    fallback = sorted(
-        repositories,
-        key=lambda item: (
-            int(item.get("stars") or 0),
-            str(item.get("pushed_at") or ""),
-            str(item.get("updated_at") or ""),
-        ),
-        reverse=True,
-    )
-    for repo in fallback:
+    seen: set[str] = set()
+    for name in pinned_names[:6]:
+        repo = by_name.get(str(name).casefold())
+        if repo is None:
+            continue
         key = str(repo.get("full_name") or repo.get("name") or "").casefold()
-        if key not in used:
+        if key and key not in seen:
             featured.append(repo)
-            used.add(key)
-        if len(featured) >= 6:
-            break
-    return featured[:6]
+            seen.add(key)
+    return featured
 
-def fetch_actual_achievements(username: str, profile_html: str | None = None) -> list[dict[str, str]] | None:
-    """Scrape official GitHub badge art only when GitHub renders it on this public profile."""
-    page_text = profile_html if profile_html is not None else fetch_public_profile_html(username)
-    if page_text is None:
+def fetch_actual_achievements(username: str, profile_html: str | list[str | None] | None = None) -> list[dict[str, str]] | None:
+    """Read official badge artwork from both public GitHub profile views.
+
+    None means GitHub could not be reached. An empty list means at least one
+    profile page was read successfully but no public achievement image was found.
+    """
+    if profile_html is None:
+        pages: list[str | None] = [
+            fetch_public_profile_html(username),
+            fetch_public_profile_html(username, achievements=True),
+        ]
+    elif isinstance(profile_html, str):
+        pages = [profile_html]
+    else:
+        pages = list(profile_html)
+
+    pages = [page for page in pages if page is not None]
+    if not pages:
         return None
+
     parser = AchievementImageParser()
-    parser.feed(page_text)
-    pattern = re.compile(
-        r"https://github\.githubassets\.com/images/modules/profile/achievements/([a-z0-9-]+\.(?:png|svg))",
+    embedded_pattern = re.compile(
+        r"(?:https?://(?:github\.githubassets\.com|github\.com))?/images/modules/profile/achievements/([a-z0-9-]+\.(?:png|svg))",
         re.IGNORECASE,
     )
-    for filename in pattern.findall(page_text):
-        slug = filename.rsplit(".", 1)[0]
-        parser.badges.setdefault(slug, {
-            "name": slug.replace("-", " ").title(),
-            "url": "https://github.githubassets.com/images/modules/profile/achievements/" + filename,
-            "slug": slug,
-        })
+    for page in pages:
+        normalized = html.unescape(page).replace("\\/", "/").replace("\\u0026", "&")
+        parser.feed(normalized)
+        for filename in embedded_pattern.findall(normalized):
+            slug = filename.rsplit(".", 1)[0]
+            parser.badges.setdefault(slug, {
+                "name": slug.replace("-", " ").title(),
+                "url": "https://github.githubassets.com/images/modules/profile/achievements/" + filename,
+                "slug": slug,
+            })
     return sorted(parser.badges.values(), key=lambda badge: badge["name"].casefold())
 
 
 def achievement_markup(badges: list[dict[str, str]]) -> str:
+    """Render earned badges, or a useful link when no public badges are visible."""
     if not badges:
-        return ""
-    images = [f'<img src="{html.escape(b["url"], quote=True)}" alt="{html.escape(b["name"], quote=True)}" title="{html.escape(b["name"], quote=True)}" width="68" />' for b in badges]
+        profile_url = "https://github.com/" + urllib.parse.quote(USERNAME) + "?tab=achievements"
+        return (
+            '<p align="center"><sub>No public achievements are currently visible. '
+            f'<a href="{html.escape(profile_url, quote=True)}">View achievements on GitHub</a>'
+            '</sub></p>'
+        )
+    images = [
+        f'<img src="{html.escape(badge["url"], quote=True)}" '
+        f'alt="{html.escape(badge["name"], quote=True)}" '
+        f'title="{html.escape(badge["name"], quote=True)}" width="68" />'
+        for badge in badges
+    ]
     return '<p align="center">' + " &nbsp; ".join(images) + "</p>"
-
 
 def featured_markup(featured_repositories: list[dict[str, Any]], date_stamp: str, total_count: int) -> str:
     if not featured_repositories:
-        cards_markup = '<p align="center"><sub>Featured projects are selected from my public GitHub work.</sub></p>'
+        cards_markup = '<p align="center"><sub>Pin public repositories on GitHub to feature them here.</sub></p>'
     else:
         cells = []
         for index, repo in enumerate(featured_repositories[:6], start=1):
@@ -392,7 +433,7 @@ def replace_marker(text: str, marker: str, replacement: str) -> str:
 def update_asset_versions(text: str, today: dt.date | None = None) -> str:
     stamp = (today or dt.datetime.now(dt.timezone.utc).date()).strftime("%Y%m%d")
     paths = [
-        "profile/contributions.gif", "profile/activity-overview.png", "assets/intro-typewriter.gif",
+        "profile/contributions.gif", "profile/activity-overview.gif", "assets/intro-typewriter.gif",
         "assets/terminal-note.gif", "assets/footer-endcap.gif", "assets/wave-divider.png",
     ] + [f"profile/repositories/repo-{i:02d}.gif" for i in range(1, 7)]
     for path in paths:
@@ -406,6 +447,22 @@ def write_json(path: Path, payload: Any) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def refresh_checksums() -> None:
+    """Refresh SHA256SUMS after profile data and generated assets are written."""
+    manifest = ROOT / "SHA256SUMS.txt"
+    entries: list[str] = []
+    for path in sorted(ROOT.rglob("*")):
+        if not path.is_file() or path == manifest:
+            continue
+        relative = path.relative_to(ROOT)
+        if ".git" in relative.parts or "__pycache__" in relative.parts or path.suffix == ".pyc":
+            continue
+        if relative in {Path("repair_profile.py"), Path("apply_profile_fixes.py")}:
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        entries.append(f"{digest}  ./{relative.as_posix()}")
+    manifest.write_text("\n".join(entries) + "\n", encoding="utf-8")
+
 def main() -> None:
     PROFILE.mkdir(parents=True, exist_ok=True)
     today = dt.datetime.now(dt.timezone.utc).date()
@@ -414,20 +471,23 @@ def main() -> None:
 
     # Fetch public repositories and preserve the pinned order from the live profile.
     repositories = fetch_repositories(USERNAME)
+    profile_html = fetch_public_profile_html(USERNAME)
     achievement_html = fetch_public_profile_html(USERNAME, achievements=True)
     try:
         pinned_names = fetch_pinned_repositories(USERNAME)
-        selection_source = "github_graphql_pinned_order" if pinned_names else "stars_then_recent_activity"
+        selection_source = "github_graphql_pinned_order" if pinned_names else "no_pins_detected"
     except RuntimeError as exc:
         print(f"Pinned repositories could not be read through GraphQL; using the public profile page as fallback: {exc}", file=sys.stderr)
         pinned_names = []
-        selection_source = "stars_then_recent_activity"
+        selection_source = "no_pins_detected"
     if not pinned_names:
-        profile_html = fetch_public_profile_html(USERNAME)
         html_pins = pinned_repository_names(USERNAME, profile_html)
         if html_pins:
             pinned_names = html_pins
             selection_source = "public_profile_pinned_order"
+    if not pinned_names:
+        print("No public pinned repositories were detected; no star-based substitutions will be made.", file=sys.stderr)
+        print("No public pinned repositories were detected; no unpinned projects will be substituted.", file=sys.stderr)
     featured = select_featured_repositories(repositories, pinned_names)
     write_json(PROFILE / "repositories.json", {
         "username": USERNAME,
@@ -454,9 +514,12 @@ def main() -> None:
         activity = json.loads(activity_path.read_text(encoding="utf-8")) if activity_path.exists() else {}
     build_contribution_animation(contributions, today=today)
     build_activity_overview(activity)
+    legacy_activity_png = PROFILE / "activity-overview.png"
+    if legacy_activity_png.exists():
+        legacy_activity_png.unlink()
 
     # Only official achievement badges rendered on GitHub's public profile are included.
-    badges = fetch_actual_achievements(USERNAME, achievement_html)
+    badges = fetch_actual_achievements(USERNAME, [profile_html, achievement_html])
     badge_path = PROFILE / "achievements.json"
     if badges is not None:
         write_json(badge_path, {"source": "public_github_profile_html", "badges": badges, "checked_at": dt.datetime.now(dt.timezone.utc).isoformat()})
@@ -475,6 +538,7 @@ def main() -> None:
     build_intro_animation()
     readme = update_asset_versions(readme, today)
     README.write_text(readme, encoding="utf-8")
+    refresh_checksums()
     print(f"Refreshed {len(repositories)} public repositories ({selection_source}), contributions, activity overview, earned achievements and terminal note.")
 
 

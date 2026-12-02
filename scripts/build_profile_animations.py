@@ -19,7 +19,7 @@ TERMINAL_OUT = ASSETS / "terminal-note.gif"
 FOOTER_OUT = ASSETS / "footer-endcap.gif"
 WAVE_OUT = ASSETS / "wave-divider.png"
 CONTRIBUTIONS_OUT = PROFILE / "contributions.gif"
-ACTIVITY_OUT = PROFILE / "activity-overview.png"
+ACTIVITY_OUT = PROFILE / "activity-overview.gif"
 BG = (10, 11, 13)
 PANEL = (16, 17, 19)
 CREAM = (242, 221, 194)
@@ -381,24 +381,28 @@ def build_contribution_animation(payload: dict[str, Any], output_path: Path | No
 
 
 def build_activity_overview(data: dict[str, Any], output_path: Path | None = None) -> None:
-    """Draw the four-way GitHub activity overview in the layout requested."""
+    """Render the four-way activity overview as a looping GIF.
+
+    The statistics remain grounded in GitHub GraphQL totals. When there is real
+    activity, a restrained orange marker travels around the four arms. Empty
+    data produces one still frame rather than fabricated motion.
+    """
     destination = output_path or ACTIVITY_OUT
     width, height = 760, 372
     canvas = Image.new("RGB", (width, height), BG)
     d = ImageDraw.Draw(canvas)
     d.rounded_rectangle((1, 1, width - 2, height - 2), radius=10, fill=PANEL, outline=GRID, width=1)
-    f8, f9, f10, f11, f16 = font(8), font(9), font(10), font(11, True), font(16, True)
+
+    f8, f11, f16 = font(8), font(11, True), font(16, True)
     d.text((28, 21), "ACTIVITY OVERVIEW", font=f11, fill=CREAM)
     d.text((width - 185, 22), "PAST YEAR", font=f8, fill=PALE)
     d.line((28, 48, width - 28, 48), fill=GRID, width=1)
 
     raw_counts = data.get("counts") or {}
-    counts = {
-        key: max(0, int(raw_counts.get(key, 0) or 0))
-        for key in ("code_review", "commits", "issues", "pull_requests")
-    }
+    keys = ("code_review", "commits", "issues", "pull_requests")
+    counts = {key: max(0, int(raw_counts.get(key, 0) or 0)) for key in keys}
     total = sum(counts.values())
-    has_data = data.get("data_source") == "github_graphql"
+    has_data = data.get("data_source") == "github_graphql" and total > 0
 
     cx, cy, arm = width // 2, 205, 105
     endpoints = {
@@ -414,55 +418,89 @@ def build_activity_overview(data: dict[str, Any], output_path: Path | None = Non
         "pull_requests": "PULL REQUESTS",
     }
 
-    # Equal-length arms preserve the four-way shape; only the labels carry the proportions.
+    # Keep the reference's four-direction layout and its real count proportions.
     for key, (ex, ey) in endpoints.items():
         d.line((cx, cy, ex, ey), fill=(117, 73, 46), width=2)
         d.ellipse((ex - 4, ey - 4, ex + 4, ey + 4), fill=ORANGE)
 
-    def share_label(key: str, box: tuple[int, int, int, int], align: str = "left") -> None:
+    def draw_label(key: str, box: tuple[int, int, int, int], align: str = "left") -> None:
         count = counts[key]
         label = labels[key]
-        x, y, max_w, _ = box
-        if has_data and total > 0 and count > 0:
-            pct = round((count / total) * 100)
-            percent_text = f"{pct}%"
+        x, y, max_width, _ = box
+        if has_data and count > 0:
+            percentage = f"{round(count / total * 100)}%"
+            count_text = f"{count:,}"
             if align == "right":
-                d.text((x + max_w - d.textlength(percent_text, font=f16), y), percent_text, font=f16, fill=CREAM)
-                d.text((x + max_w - d.textlength(label, font=f8), y + 22), label, font=f8, fill=PALE)
-                d.text((x + max_w - d.textlength(f"{count:,}", font=f8), y + 36), f"{count:,}", font=f8, fill=ORANGE)
+                d.text((x + max_width - d.textlength(percentage, font=f16), y), percentage, font=f16, fill=CREAM)
+                d.text((x + max_width - d.textlength(label, font=f8), y + 22), label, font=f8, fill=PALE)
+                d.text((x + max_width - d.textlength(count_text, font=f8), y + 36), count_text, font=f8, fill=ORANGE)
             elif align == "center":
-                d.text((x + (max_w - d.textlength(percent_text, font=f16)) / 2, y), percent_text, font=f16, fill=CREAM)
-                d.text((x + (max_w - d.textlength(label, font=f8)) / 2, y + 22), label, font=f8, fill=PALE)
-                d.text((x + (max_w - d.textlength(f"{count:,}", font=f8)) / 2, y + 36), f"{count:,}", font=f8, fill=ORANGE)
+                d.text((x + (max_width - d.textlength(percentage, font=f16)) / 2, y), percentage, font=f16, fill=CREAM)
+                d.text((x + (max_width - d.textlength(label, font=f8)) / 2, y + 22), label, font=f8, fill=PALE)
+                d.text((x + (max_width - d.textlength(count_text, font=f8)) / 2, y + 36), count_text, font=f8, fill=ORANGE)
             else:
-                d.text((x, y), percent_text, font=f16, fill=CREAM)
+                d.text((x, y), percentage, font=f16, fill=CREAM)
                 d.text((x, y + 22), label, font=f8, fill=PALE)
-                d.text((x, y + 36), f"{count:,}", font=f8, fill=ORANGE)
+                d.text((x, y + 36), count_text, font=f8, fill=ORANGE)
         else:
             if align == "right":
-                d.text((x + max_w - d.textlength(label, font=f8), y + 7), label, font=f8, fill=PALE)
+                d.text((x + max_width - d.textlength(label, font=f8), y + 7), label, font=f8, fill=PALE)
             elif align == "center":
-                d.text((x + (max_w - d.textlength(label, font=f8)) / 2, y + 7), label, font=f8, fill=PALE)
+                d.text((x + (max_width - d.textlength(label, font=f8)) / 2, y + 7), label, font=f8, fill=PALE)
             else:
                 d.text((x, y + 7), label, font=f8, fill=PALE)
 
-    # The zero-count code-review label remains a label only, as in the reference image.
-    share_label("code_review", (cx - 78, 57, 156, 52), "center")
-    share_label("commits", (102, cy - 27, 155, 58), "right")
-    share_label("issues", (503, cy - 27, 155, 58), "left")
-    share_label("pull_requests", (cx - 100, 316, 200, 52), "center")
+    draw_label("code_review", (cx - 78, 57, 156, 52), "center")
+    draw_label("commits", (102, cy - 27, 155, 58), "right")
+    draw_label("issues", (503, cy - 27, 155, 58), "left")
+    draw_label("pull_requests", (cx - 100, 316, 200, 52), "center")
 
-    glow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
+    # Soft centre light is static; only the marker moves, so the numbers stay legible.
+    centre_glow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(centre_glow)
     gd.ellipse((cx - 19, cy - 19, cx + 19, cy + 19), fill=(235, 91, 31, 82))
-    glow = glow.filter(ImageFilter.GaussianBlur(9))
-    canvas = Image.alpha_composite(canvas.convert("RGBA"), glow).convert("RGB")
-    d = ImageDraw.Draw(canvas)
-    d.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=CREAM, outline=ORANGE, width=2)
+    centre_glow = centre_glow.filter(ImageFilter.GaussianBlur(9))
+    canvas = Image.alpha_composite(canvas.convert("RGBA"), centre_glow)
+    cd = ImageDraw.Draw(canvas)
+    cd.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=CREAM, outline=ORANGE, width=2)
+    base = canvas
+
+    # Move from centre to each endpoint and back, in a continuous loop.
+    route = [endpoints["code_review"], (cx, cy), endpoints["issues"], (cx, cy),
+             endpoints["pull_requests"], (cx, cy), endpoints["commits"], (cx, cy)]
+    frame_count = 64 if has_data else 1
+    frames: list[Image.Image] = []
+    for frame_index in range(frame_count):
+        frame = base.copy()
+        if frame_count > 1:
+            phase = (frame_index / frame_count) * len(route)
+            segment = int(phase) % len(route)
+            progress = phase - int(phase)
+            start_point = (cx, cy) if segment == 0 else route[segment - 1]
+            end_point = route[segment]
+            px = round(start_point[0] + (end_point[0] - start_point[0]) * progress)
+            py = round(start_point[1] + (end_point[1] - start_point[1]) * progress)
+
+            glow = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+            glow_draw = ImageDraw.Draw(glow)
+            glow_draw.ellipse((px - 14, py - 14, px + 14, py + 14), fill=(235, 91, 31, 150))
+            glow = glow.filter(ImageFilter.GaussianBlur(8))
+            frame = Image.alpha_composite(frame, glow)
+            marker = ImageDraw.Draw(frame)
+            marker.ellipse((px - 4, py - 4, px + 4, py + 4),
+                           fill=(255, 177, 119, 255), outline=(242, 221, 194, 255), width=1)
+        frames.append(frame.convert("RGB"))
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(destination, optimize=True)
-
+    frames[0].save(
+        destination,
+        save_all=True,
+        append_images=frames[1:],
+        duration=95 if has_data else 1000,
+        loop=0,
+        optimize=True,
+        disposal=2,
+    )
 
 def _fit_text(draw: ImageDraw.ImageDraw, text: str, typeface: ImageFont.ImageFont, max_width: int) -> str:
     value = " ".join(str(text or "").split())
@@ -527,6 +565,9 @@ def build_all() -> None:
     build_contribution_animation(contributions)
     activity = json.loads((PROFILE / "activity-overview.json").read_text(encoding="utf-8")) if (PROFILE / "activity-overview.json").exists() else {}
     build_activity_overview(activity)
+    legacy_activity_png = PROFILE / "activity-overview.png"
+    if legacy_activity_png.exists():
+        legacy_activity_png.unlink()
     repos = json.loads((PROFILE / "repositories.json").read_text(encoding="utf-8")) if (PROFILE / "repositories.json").exists() else {}
     build_repository_cards(repos.get("repositories") or [])
 

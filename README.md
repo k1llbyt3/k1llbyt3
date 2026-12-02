@@ -26,7 +26,7 @@ I like building things that make complicated systems easier to inspect, trust an
 
 ### Selected builds
 
-The six projects follow the order pinned on my GitHub profile. Any remaining spaces are filled from my most-starred public repositories. Names, descriptions, languages and counts come directly from GitHub.
+Here are six projects that best represent my work and development experience. Each repository includes a detailed overview and setup instructions.
 
 <!-- BEGIN FEATURED_BUILDS -->
 <p align="center"><sub>My public projects will appear here after the first profile update.</sub></p>
@@ -36,13 +36,13 @@ The six projects follow the order pinned on my GitHub profile. Any remaining spa
 ### Contributions
 
 <p align="center">
-  <img src="profile/contributions.gif?v=20261202" alt="Rolling one-year GitHub contribution calendar. Actual active days glow in burnt orange." width="100%" />
+  <a href="#contributions"><img src="profile/contributions.gif?v=20261202" alt="Rolling one-year GitHub contribution calendar. Actual active days glow in burnt orange." width="100%" /></a>
 </p>
 
 ### Activity overview
 
 <p align="center">
-  <img src="profile/activity-overview.png?v=20261202" alt="Four-way GitHub activity overview for code reviews, commits, issues and pull requests." width="74%" />
+  <a href="#activity-overview"><img src="profile/activity-overview.gif?v=20261202" alt="Four-way GitHub activity overview for code reviews, commits, issues and pull requests." width="74%" /></a>
 </p>
 
 <p align="center"><img src="assets/wave-divider.png?v=20261202" alt="" width="100%" /></p>
