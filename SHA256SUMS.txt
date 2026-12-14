@@ -1,5 +1,5 @@
 8a8a0723d963e1c15acd03cae0ef9ece3d53aa5282b8fc82624d287ca321860d  ./.github/workflows/sync-profile.yml
-5de7ef53d930dfa9cab1e860f001c42f4f0d9711e8891bdbb8dd55614631d69c  ./.gitignore
+fa5b2d4433b835933b22140e01833a4972a0ee8532d76951286e3dd071994af0  ./.gitignore
 47a9ea6627505459a0e118f943414045afd109b77ec1accaed48d148c332223c  ./assets/banner.gif
 c3dfc0cdd73177911847aa6f638e1f37fc38e68fb71acbb3b3fa9986a203ee9a  ./assets/banner.png
 0d977336a6d5fba34eab8e3199eb218327161b5143749f802982c2bc34df0c96  ./assets/fonts/DejaVuSans-Bold.ttf
@@ -13,7 +13,6 @@ caab53b624a8c645d5a974d3ab39de7051aa106c64ee2b9bd418363f98e62f0c  ./assets/READM
 0c64b72317375223c0ab7e3c868ee5aeb1838df7f92f3517039dd9ceb99801a6  ./assets/section-rule.svg
 f50c30af7e165f7c967769ac9f991a1b76235c3ea82441a976bc87ce2691f863  ./assets/terminal-note.gif
 d8ae84ca9645b3b260a102d8c72d48e6dfc99668e04aa832118ba6dd60d14e54  ./assets/wave-divider.png
-729d726ffc0e22d9ab0c929a6eaba1476befdab0cae8d16ae92ed8ee74b96ead  ./k1llbyt3_profile_fixed.zip
 c9a3bd28d3f4ddcf3ff6e3f7c2f3b8281fe8654e5695da24f184bc88da4ccfb4  ./K1LLBYT3_Profile_README_Complete/.github/workflows/sync-profile.yml
 fa5b2d4433b835933b22140e01833a4972a0ee8532d76951286e3dd071994af0  ./K1LLBYT3_Profile_README_Complete/.gitignore
 c3dfc0cdd73177911847aa6f638e1f37fc38e68fb71acbb3b3fa9986a203ee9a  ./K1LLBYT3_Profile_README_Complete/assets/banner.png
