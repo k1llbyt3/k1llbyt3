@@ -46,6 +46,20 @@ EXPECTED_PINNED_REPOS = [
     "AlgoTix",
 ]
 
+KNOWN_ACHIEVEMENT_SLUGS = {
+    "pull-shark": "Pull Shark",
+    "quickdraw": "Quickdraw",
+    "yolo": "YOLO",
+    "pair-extraordinaire": "Pair Extraordinaire",
+    "starstruck": "Starstruck",
+    "galaxy-brain": "Galaxy Brain",
+    "heart-on-your-sleeve": "Heart on Your Sleeve",
+    "open-sourcer": "Open Sourcer",
+    "public-sponsor": "Public Sponsor",
+    "arctic-code-vault-contributor": "Arctic Code Vault Contributor",
+    "mars-2020-contributor": "Mars 2020 Contributor",
+}
+
 
 def request(url: str, *, method: str = "GET", body: bytes | None = None, github: bool = False) -> bytes:
     headers = {
@@ -220,7 +234,7 @@ def fetch_repositories(username: str) -> list[dict[str, Any]]:
 
 
 class AchievementImageParser(HTMLParser):
-    """Parse both modern GitHub achievement-card markup and legacy achievement badge URLs."""
+    """Parse modern GitHub achievement links, achievement-card elements, alt attributes, and legacy URLs."""
 
     def __init__(self, username: str = USERNAME) -> None:
         super().__init__(convert_charrefs=True)
@@ -259,40 +273,63 @@ class AchievementImageParser(HTMLParser):
             or ("achievement" in path.casefold() and re.search(r"\.(?:png|svg|webp)$", path, re.I))
         )
 
-    def _register_legacy(self, candidate: str, attrs: dict[str, str]) -> None:
-        url = self._clean_url(candidate)
-        if not url:
+    def _register_direct_img(self, src: str, attrs: dict[str, str]) -> None:
+        url = self._clean_url(src)
+        if not url or not self._is_official_asset(url):
             return
+        alt = (attrs.get("alt") or attrs.get("title") or "").strip()
         parsed = urllib.parse.urlsplit(url)
-        host = (parsed.hostname or "").casefold()
-        if host and host not in {"github.githubassets.com", "github.com"}:
+        path = parsed.path
+
+        # Legacy path /images/modules/profile/achievements/<slug>.png
+        m_leg = re.search(r"(?:^|/)images/modules/profile/achievements/([a-z0-9-]+)\.(?:png|svg)$", path, re.I)
+        if m_leg:
+            slug = m_leg.group(1)
+            title = re.sub(r"^Achievement:\s*", "", alt, flags=re.I).strip() or slug.replace("-", " ").title()
+            self.badges.setdefault(slug, {
+                "name": title,
+                "tier": "",
+                "url": "https://github.githubassets.com/images/modules/profile/achievements/" + Path(path).name,
+                "detail_url": f"https://github.com/{urllib.parse.quote(self.username)}?achievement={urllib.parse.quote(slug)}&tab=achievements",
+                "slug": slug,
+            })
             return
-        match = re.search(
-            r"(?:^|/)images/modules/profile/achievements/([a-z0-9-]+\.(?:png|svg))$",
-            parsed.path,
-            re.IGNORECASE,
-        )
-        if not match:
-            return
-        filename = match.group(1)
-        slug = filename.rsplit(".", 1)[0]
-        title = (attrs.get("title") or attrs.get("alt") or slug.replace("-", " ").title()).strip()
-        title = re.sub(r"^Achievement:\s*", "", title, flags=re.IGNORECASE)
-        self.badges[slug] = {
-            "name": title,
-            "tier": "",
-            "url": "https://github.githubassets.com/images/modules/profile/achievements/" + filename,
-            "detail_url": f"https://github.com/{urllib.parse.quote(self.username)}?achievement={urllib.parse.quote(slug)}&tab=achievements",
-            "slug": slug,
-        }
+
+        # Modern /assets/<slug>-default-<hash>.png or alt="Achievement: <Name>"
+        if alt.lower().startswith("achievement:"):
+            title = re.sub(r"^Achievement:\s*", "", alt, flags=re.I).strip()
+            slug = re.sub(r"[^a-z0-9-]+", "-", title.casefold()).strip("-")
+            if slug:
+                self.badges.setdefault(slug, {
+                    "name": title,
+                    "tier": "",
+                    "url": url,
+                    "detail_url": f"https://github.com/{urllib.parse.quote(self.username)}?achievement={urllib.parse.quote(slug)}&tab=achievements",
+                    "slug": slug,
+                })
+                return
+
+        for known_slug, known_title in KNOWN_ACHIEVEMENT_SLUGS.items():
+            if f"/{known_slug}-" in path.lower():
+                self.badges.setdefault(known_slug, {
+                    "name": known_title,
+                    "tier": "",
+                    "url": url,
+                    "detail_url": f"https://github.com/{urllib.parse.quote(self.username)}?achievement={urllib.parse.quote(known_slug)}&tab=achievements",
+                    "slug": known_slug,
+                })
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = tag.lower()
         values = {key.lower(): html.unescape(value or "") for key, value in attrs}
         classes = values.get("class", "")
-
+        href = values.get("href", "")
         void_tags = {"img", "source", "br", "hr", "meta", "link", "input"}
-        if "achievement-card" in classes.split() or "achievement-card" in classes:
+
+        is_ach_link = t == "a" and bool(re.search(r"[?&]achievement=([^&#]+)", href))
+        is_ach_card = "achievement-card" in classes.split() or "achievement-card" in classes
+
+        if not self._in_card and (is_ach_card or is_ach_link):
             self._in_card = True
             self._card_depth = 1
             self._card_slug = ""
@@ -306,7 +343,6 @@ class AchievementImageParser(HTMLParser):
 
         if self._in_card:
             if t == "a":
-                href = values.get("href", "")
                 m = re.search(r"[?&]achievement=([^&#]+)", href)
                 if m:
                     self._card_slug = urllib.parse.unquote(m.group(1))
@@ -319,7 +355,9 @@ class AchievementImageParser(HTMLParser):
                     self._card_alt = values.get("alt") or values.get("title") or ""
             elif "achievement-tier-label" in classes:
                 self._in_tier = True
-            elif t in {"h3", "h4", "span", "div"} and ("f4" in classes.split() or "ws-normal" in classes.split() or "achievement-title" in classes):
+            elif t in {"h3", "h4", "span", "div"} and (
+                "f4" in classes.split() or "ws-normal" in classes.split() or "achievement-title" in classes
+            ):
                 self._in_title = True
 
         if t in {"img", "source"}:
@@ -329,7 +367,7 @@ class AchievementImageParser(HTMLParser):
                     continue
                 candidates = raw.split(",") if "srcset" in key else [raw]
                 for candidate in candidates:
-                    self._register_legacy(candidate.strip().split(" ", 1)[0], values)
+                    self._register_direct_img(candidate.strip().split(" ", 1)[0], values)
 
     def handle_data(self, data: str) -> None:
         if not self._in_card:
@@ -341,6 +379,8 @@ class AchievementImageParser(HTMLParser):
             self._tier_buf.append(text)
         elif self._in_title:
             self._title_buf.append(text)
+        elif re.fullmatch(r"x\d+|bronze|silver|gold", text, re.I):
+            self._tier_buf.append(text)
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
@@ -356,7 +396,8 @@ class AchievementImageParser(HTMLParser):
                 self._in_card = False
                 if self._card_img:
                     alt_clean = re.sub(r"^Achievement:\s*", "", self._card_alt, flags=re.IGNORECASE).strip()
-                    name = (" ".join(self._title_buf).strip() or alt_clean or self._card_slug.replace("-", " ").title()).strip()
+                    slug_title = KNOWN_ACHIEVEMENT_SLUGS.get(self._card_slug.lower()) or self._card_slug.replace("-", " ").title()
+                    name = (" ".join(self._title_buf).strip() or alt_clean or slug_title).strip()
                     tier = " ".join(self._tier_buf).strip()
                     slug = self._card_slug or re.sub(r"[^a-z0-9-]+", "-", name.casefold()).strip("-")
                     if slug:
@@ -466,6 +507,10 @@ def fetch_actual_achievements(username: str, profile_html: str | list[str | None
         r"(?:https?://(?:github\.githubassets\.com|github\.com))?/images/modules/profile/achievements/([a-z0-9-]+\.(?:png|svg))",
         re.IGNORECASE,
     )
+    modern_asset_pattern = re.compile(
+        r"https://github\.githubassets\.com/assets/([a-z0-9-]+)-(?:default|bronze|silver|gold)-[0-9a-f]+\.(?:png|svg|webp)",
+        re.IGNORECASE,
+    )
     for page in pages:
         normalized = html.unescape(page).replace("\\/", "/").replace("\\u0026", "&")
         parser.feed(normalized)
@@ -478,15 +523,27 @@ def fetch_actual_achievements(username: str, profile_html: str | list[str | None
                 "detail_url": f"https://github.com/{urllib.parse.quote(username)}?achievement={urllib.parse.quote(slug)}&tab=achievements",
                 "slug": slug,
             })
+        for match in modern_asset_pattern.finditer(normalized):
+            slug = match.group(1).lower()
+            if slug in KNOWN_ACHIEVEMENT_SLUGS:
+                parser.badges.setdefault(slug, {
+                    "name": KNOWN_ACHIEVEMENT_SLUGS[slug],
+                    "tier": "",
+                    "url": match.group(0),
+                    "detail_url": f"https://github.com/{urllib.parse.quote(username)}?achievement={urllib.parse.quote(slug)}&tab=achievements",
+                    "slug": slug,
+                })
     return sorted(parser.badges.values(), key=lambda badge: badge["name"].casefold())
 
 
-def achievement_markup(badges: list[dict[str, str]], version_stamp: str = "20261214") -> str:
+def achievement_markup(badges: list[dict[str, str]], version_stamp: str = "20261214r2") -> str:
     if not badges:
         profile_url = "https://github.com/" + urllib.parse.quote(USERNAME) + "?tab=achievements"
         return (
-            '<p align="center"><a href="' + html.escape(profile_url, quote=True) + '">'
-            "<strong>VIEW ACHIEVEMENTS ON GITHUB &nbsp;→</strong></a></p>"
+            '<table align="center">\n<tr><td align="center">'
+            f'<a href="{html.escape(profile_url, quote=True)}">'
+            "<strong>VIEW ACHIEVEMENTS ON GITHUB &nbsp;→</strong></a>"
+            "</td></tr>\n</table>"
         )
     cells = []
     for index, badge in enumerate(badges, start=1):
@@ -497,8 +554,8 @@ def achievement_markup(badges: list[dict[str, str]], version_stamp: str = "20261
         )
         local_card = f"profile/achievements/badge-{index:02d}.png?v={version_stamp}"
         cells.append(
-            f'<td align="center" valign="top" width="210">'
-            f'<a href="{detail_url}"><img src="{local_card}" alt="{name}" title="{name}" width="200" /></a>'
+            f'<td align="center" valign="top" width="224">'
+            f'<a href="{detail_url}"><img src="{local_card}" alt="{name}" title="{name}" width="212" /></a>'
             f"</td>"
         )
     rows = []

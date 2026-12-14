@@ -76,15 +76,14 @@ try:
 
     parser = AchievementImageParser("k1llbyt3")
     parser.feed(
-        '<div class="achievement-card">'
         '<a href="/k1llbyt3?achievement=pull-shark&amp;tab=achievements">'
         '<img src="https://github.githubassets.com/assets/pull-shark-default-498c279a747d.png" alt="Achievement: Pull Shark">'
-        '<h3 class="f4">Pull Shark</h3>'
-        '<span class="achievement-tier-label">x2</span>'
-        "</a></div>"
+        '<h3>Pull Shark</h3>'
+        '<span>x2</span>'
+        "</a>"
     )
     if "pull-shark" not in parser.badges or parser.badges["pull-shark"]["tier"] != "x2":
-        ERRORS.append("Achievement parser did not extract modern achievement-card badge and tier")
+        ERRORS.append("Achievement parser did not extract modern achievement link badge and tier")
     if "tab=achievements" not in achievement_markup([]):
         ERRORS.append("Empty achievements state should link to the public Achievements page")
 

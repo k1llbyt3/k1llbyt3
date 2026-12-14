@@ -4,10 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "scripts/**"
-      - "profile/quotes.json"
-      - ".github/workflows/sync-profile.yml"
   schedule:
     - cron: "15 3 * * *"
   workflow_dispatch:

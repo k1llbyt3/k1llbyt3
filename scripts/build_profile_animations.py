@@ -341,7 +341,7 @@ def build_terminal_animation(quote: str, output_path: Path | None = None) -> Non
 
 def build_toolbox_animation(output_path: Path | None = None) -> None:
     destination = output_path or TOOLBOX_OUT
-    width, height = 1120, 326
+    width, height = 1120, 328
     outer = (17, 16, 15)
     panel = (13, 14, 16)
     border = (91, 54, 36)
@@ -362,7 +362,7 @@ def build_toolbox_animation(output_path: Path | None = None) -> None:
     frames: list[Image.Image] = []
     durations: list[int] = []
 
-    def draw_shell(cmd_visible: str, cursor_on: bool = True) -> tuple[Image.Image, ImageDraw.ImageDraw]:
+    def draw_shell(cmd_visible: str, cursor_on: bool = True, status_text: str = "RUNNING") -> tuple[Image.Image, ImageDraw.ImageDraw]:
         frame = Image.new("RGB", (width, height), BG)
         d = ImageDraw.Draw(frame)
         d.rounded_rectangle((1, 1, width - 2, height - 2), radius=12, fill=outer, outline=border, width=1)
@@ -371,26 +371,35 @@ def build_toolbox_animation(output_path: Path | None = None) -> None:
         for index, color in enumerate((RUST, ORANGE, CREAM)):
             x = 24 + index * 18
             d.ellipse((x, 19, x + 9, 28), fill=color)
-        draw_spaced_text(d, (width - 265, 17), "K1LLBYT3  /  TOOLBOX", f_tiny, PALE, tracking=1.3)
+        draw_spaced_text(d, (width - 335, 17), f"K1LLBYT3  ·  {status_text}", f_tiny, ORANGE if status_text == "READY" else PALE, tracking=1.3)
         w_prompt = draw_spaced_text(d, (26, 54), "k1llbyt3@dev:~$", f_cmd, CREAM, tracking=0.9)
         w_cmd = draw_spaced_text(d, (36 + w_prompt, 54), cmd_visible, f_cmd, ORANGE, tracking=0.9)
         if cursor_on and len(cmd_visible) < len(command):
             cx = int(40 + w_prompt + w_cmd)
-            d.rectangle((cx, 55, cx + 8, 72), fill=ORANGE)
+            d.rectangle((cx, 55, cx + 9, 73), fill=ORANGE)
         return frame, d
 
-    for step in range(0, len(command) + 1, 2):
-        frame, _ = draw_shell(command[:step], cursor_on=True)
+    # Phase 1: type `stack --list` one character at a time
+    for step in range(0, len(command) + 1):
+        frame, _ = draw_shell(command[:step], cursor_on=True, status_text="RUNNING")
         frames.append(frame)
-        durations.append(60)
+        durations.append(55 if step < len(command) else 140)
 
+    # Phase 2: reveal each stack category row sequentially
     for visible_rows in range(1, len(sections) + 1):
-        frame, d = draw_shell(command, cursor_on=False)
+        frame, d = draw_shell(command, cursor_on=False, status_text="LOADING")
         for r_idx in range(visible_rows):
             cat_name, items = sections[r_idx]
             ry = 94 + r_idx * 52
-            d.rounded_rectangle((24, ry - 4, width - 24, ry + 36), radius=8, fill=CARD_ALT, outline=(48, 37, 29), width=1)
-            draw_spaced_text(d, (38, ry + 8), f"$ {cat_name}", f_cat, ORANGE, tracking=1.1)
+            is_new = r_idx == visible_rows - 1
+            d.rounded_rectangle(
+                (24, ry - 4, width - 24, ry + 36),
+                radius=8,
+                fill=(26, 23, 21) if is_new else CARD_ALT,
+                outline=ORANGE if is_new else (48, 37, 29),
+                width=1,
+            )
+            draw_spaced_text(d, (38, ry + 8), f"$ {cat_name}", f_cat, AMBER if is_new else ORANGE, tracking=1.1)
             px = 230.0
             for item in items:
                 tw = spaced_text_width(d, item, f_pill, tracking=0.9)
@@ -399,18 +408,19 @@ def build_toolbox_animation(output_path: Path | None = None) -> None:
                 draw_spaced_text(d, (px + 13, ry + 8), item, f_pill, CREAM, tracking=0.9)
                 px += pw + 12
         frames.append(frame)
-        durations.append(130)
+        durations.append(160)
 
+    # Phase 3: smooth active row scan across all 4 rows with blinking cursor
     for pulse_idx in range(8):
         active_row = pulse_idx % len(sections)
-        frame, d = draw_shell(command, cursor_on=False)
+        frame, d = draw_shell(command, cursor_on=False, status_text="READY")
         for r_idx, (cat_name, items) in enumerate(sections):
             ry = 94 + r_idx * 52
             is_hi = r_idx == active_row
             d.rounded_rectangle(
                 (24, ry - 4, width - 24, ry + 36),
                 radius=8,
-                fill=(26, 23, 21) if is_hi else CARD_ALT,
+                fill=(28, 24, 21) if is_hi else CARD_ALT,
                 outline=ORANGE if is_hi else (48, 37, 29),
                 width=1,
             )
@@ -422,14 +432,14 @@ def build_toolbox_animation(output_path: Path | None = None) -> None:
                 d.rounded_rectangle(
                     (int(px), ry + 2, int(px) + pw, ry + 30),
                     radius=6,
-                    fill=(36, 26, 20) if is_hi else (28, 22, 18),
+                    fill=(38, 27, 20) if is_hi else (28, 22, 18),
                     outline=ORANGE if is_hi else RUST,
                     width=1,
                 )
                 draw_spaced_text(d, (px + 13, ry + 8), item, f_pill, CREAM, tracking=0.9)
                 px += pw + 12
         if pulse_idx % 2 == 0:
-            d.rectangle((345, 55, 353, 72), fill=ORANGE)
+            d.rectangle((345, 55, 354, 73), fill=ORANGE)
         frames.append(frame)
         durations.append(480)
 
@@ -438,6 +448,7 @@ def build_toolbox_animation(output_path: Path | None = None) -> None:
 
 
 def build_footer_animation(background_path: Path | None = None, output_path: Path | None = None) -> None:
+    """Visibly animate `exit` typing character-by-character, blinking cursor, and warm underline sweep on footer-endcap.png."""
     source = background_path or (ASSETS / "footer-endcap.png")
     destination = output_path or FOOTER_OUT
     base = Image.open(source).convert("RGB")
@@ -446,14 +457,23 @@ def build_footer_animation(background_path: Path | None = None, output_path: Pat
     width, height = base.size
     sx, sy = width / 2172.0, height / 512.0
 
+    # Clean dark slate patch from right of `exit`
     clean_patch = base.crop((int(420 * sx), int(270 * sy), int(560 * sx), int(306 * sy)))
 
+    # Exact pixel x-runs in 2172x512 for `e`, `x`, `i`, `t` and trailing orange cursor block:
+    # e=(332..342), x=(345..355), i=(360..369), t=(372..381), cursor=(391..398)
+    char_cutoffs = [
+        int(330 * sx),  # 0 chars typed (just cursor at 332)
+        int(344 * sx),  # "e"
+        int(358 * sx),  # "ex"
+        int(371 * sx),  # "exi"
+        int(384 * sx),  # "exit"
+    ]
     exit_x0 = int(330 * sx)
-    exit_x1 = int(384 * sx)
     exit_y0 = int(274 * sy)
     exit_y1 = int(305 * sy)
     full_exit_x1 = int(404 * sx)
-    cursor_w = max(5, int(8 * sx))
+    cursor_w = max(6, int(9 * sx))
 
     line_start = int(width * 0.055)
     line_end = int(width * 0.16)
@@ -461,7 +481,9 @@ def build_footer_animation(background_path: Path | None = None, output_path: Pat
 
     shared_palette = base.quantize(colors=96, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     frames: list[Image.Image] = []
-    frame_count = 36
+    durations: list[int] = []
+    frame_count = 40
+
     for index in range(frame_count):
         phase = index / frame_count
         travel = 0.5 - 0.5 * math.cos(2 * math.pi * phase)
@@ -469,37 +491,50 @@ def build_footer_animation(background_path: Path | None = None, output_path: Pat
 
         frame = base.convert("RGBA")
 
-        if index < 10:
+        # Frames 0..14: pause on empty prompt (0..4), then type e, x, i, t (5..14)
+        if index < 15:
             mask_box = (exit_x0, exit_y0, full_exit_x1, exit_y1)
             frame.paste(clean_patch.resize((mask_box[2] - mask_box[0], mask_box[3] - mask_box[1])).convert("RGBA"), mask_box[:2])
-            frac = index / 9.0
-            rx = exit_x0 + int((exit_x1 - exit_x0) * frac)
+            if index < 5:
+                char_stage = 0
+                show_cursor = (index % 2 == 0)
+            else:
+                char_stage = min(4, (index - 3) // 2)
+                show_cursor = True
+            rx = char_cutoffs[char_stage]
             if rx > exit_x0:
                 frame.paste(base.crop((exit_x0, exit_y0, rx, exit_y1)).convert("RGBA"), (exit_x0, exit_y0))
-            cd = ImageDraw.Draw(frame)
-            cd.rectangle((rx + 2, int(278 * sy), rx + 2 + cursor_w, int(301 * sy)), fill=(235, 91, 31, 255))
-        elif index >= 30 and index % 2 == 1:
-            c_box = (int(389 * sx), int(275 * sy), full_exit_x1, exit_y1)
-            frame.paste(clean_patch.resize((c_box[2] - c_box[0], c_box[3] - c_box[1])).convert("RGBA"), c_box[:2])
+            if show_cursor:
+                cd = ImageDraw.Draw(frame)
+                cx = int(391 * sx) if char_stage == 4 else (rx + 3)
+                cd.rectangle((cx, int(278 * sy), cx + cursor_w, int(301 * sy)), fill=(235, 91, 31, 255))
+            durations.append(120 if index < 5 else 110)
+        else:
+            # Frames 15..39: hold complete `exit` while blinking cursor and sweeping underline ember
+            if index % 4 in (2, 3):
+                c_box = (int(389 * sx), int(275 * sy), full_exit_x1, exit_y1)
+                frame.paste(clean_patch.resize((c_box[2] - c_box[0], c_box[3] - c_box[1])).convert("RGBA"), c_box[:2])
+            durations.append(95)
 
+        # Warm light sweep along the orange rule under "Thanks for stopping by."
         light = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(light)
-        tail_x = max(line_start, head_x - 25)
-        lead_x = min(line_end, head_x + 5)
-        draw.line((tail_x, line_y, lead_x, line_y), fill=(235, 91, 31, 150), width=9)
-        draw.ellipse((head_x - 4, line_y - 5, head_x + 5, line_y + 5), fill=(255, 177, 119, 190))
-        light = light.filter(ImageFilter.GaussianBlur(5.5))
+        tail_x = max(line_start, head_x - 28)
+        lead_x = min(line_end, head_x + 6)
+        draw.line((tail_x, line_y, lead_x, line_y), fill=(235, 91, 31, 175), width=10)
+        draw.ellipse((head_x - 5, line_y - 5, head_x + 5, line_y + 5), fill=(255, 190, 130, 215))
+        light = light.filter(ImageFilter.GaussianBlur(5.0))
         frame = Image.alpha_composite(frame, light)
 
         glint = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         gd = ImageDraw.Draw(glint)
-        gd.line((max(line_start, head_x - 7), line_y, min(line_end, head_x + 2), line_y), fill=(255, 218, 185, 215), width=2)
+        gd.line((max(line_start, head_x - 8), line_y, min(line_end, head_x + 2), line_y), fill=(255, 226, 196, 230), width=2)
         frame = Image.alpha_composite(frame, glint)
 
         frames.append(frame.convert("RGB").quantize(palette=shared_palette, dither=Image.Dither.NONE))
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    frames[0].save(destination, save_all=True, append_images=frames[1:], duration=82, loop=0, optimize=True, disposal=1)
+    frames[0].save(destination, save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True, disposal=1)
 
 
 def build_wave_divider(output_path: Path | None = None) -> None:
@@ -523,7 +558,6 @@ def build_wave_divider(output_path: Path | None = None) -> None:
 
 
 def build_contribution_animation(payload: dict[str, Any], output_path: Path | None = None, today: dt.date | None = None) -> None:
-    """Render a rolling-year contribution heatmap with diagonal ember wave, active-column sparkline, and Lato typography."""
     destination = output_path or CONTRIBUTIONS_OUT
     width, height = 1120, 356
     start_date, end_date = rolling_year(today)
@@ -630,7 +664,6 @@ def build_contribution_animation(payload: dict[str, Any], output_path: Path | No
                         width=1,
                     )
 
-        # Weekly velocity sparkline bar beneath the grid
         bar_base_y = y0 + 7 * step + 14
         for week_idx, wt in enumerate(week_totals):
             bx = x0 + week_idx * step + 2
@@ -863,12 +896,11 @@ def build_achievement_cards(badges: list[dict[str, str]], output_dir: Path | Non
     directory = output_dir or ACHIEVEMENTS_DIR
     directory.mkdir(parents=True, exist_ok=True)
     outputs: list[Path] = []
-    f_kicker = mono_font(10, True)
     f_name = sans_font(15, bold=True)
     f_tier = mono_font(11, True)
 
     for index, badge in enumerate(badges, start=1):
-        width, height = 220, 174
+        width, height = 224, 178
         name = str(badge.get("name") or badge.get("slug") or "Achievement").strip()
         tier = str(badge.get("tier") or "EARNED").strip().upper()
         img_url = str(badge.get("url") or "").strip()
@@ -878,7 +910,6 @@ def build_achievement_cards(badges: list[dict[str, str]], output_dir: Path | Non
         d.rounded_rectangle((1, 1, width - 2, height - 2), radius=10, fill=PANEL, outline=GRID, width=1)
         d.line((18, height - 4, width - 18, height - 4), fill=ORANGE, width=2)
 
-        # Download official GitHub badge artwork and frame it in a dark medallion
         badge_img: Image.Image | None = None
         if img_url.startswith("https://"):
             try:
@@ -897,7 +928,7 @@ def build_achievement_cards(badges: list[dict[str, str]], output_dir: Path | Non
             by = cy - badge_img.height // 2
             card.paste(badge_img, (bx, by), badge_img)
         else:
-            draw_spaced_text(d, (cx - 10, cy - 8), "★", f_name, ORANGE, tracking=1.0)
+            draw_spaced_text(d, (cx - 8, cy - 9), "★", f_name, ORANGE, tracking=1.0)
 
         label = _fit_text(d, name.upper(), f_name, width - 24, tracking=1.2)
         lw = spaced_text_width(d, label, f_name, tracking=1.2)
@@ -906,8 +937,8 @@ def build_achievement_cards(badges: list[dict[str, str]], output_dir: Path | Non
         tw = spaced_text_width(d, tier, f_tier, tracking=1.3)
         pill_w = int(tw + 20)
         px0 = (width - pill_w) // 2
-        d.rounded_rectangle((px0, 134, px0 + pill_w, 156), radius=5, fill=(32, 24, 19), outline=RUST, width=1)
-        draw_spaced_text(d, (px0 + 10, 139), tier, f_tier, AMBER, tracking=1.3)
+        d.rounded_rectangle((px0, 136, px0 + pill_w, 158), radius=5, fill=(32, 24, 19), outline=RUST, width=1)
+        draw_spaced_text(d, (px0 + 10, 141), tier, f_tier, AMBER, tracking=1.3)
 
         out_path = directory / f"badge-{index:02d}.png"
         card.save(out_path, optimize=True)
