@@ -1,4 +1,12 @@
 {
-  "data_source": null,
-  "counts": {}
+  "data_source": "github_graphql",
+  "updated_at": "2026-12-14T06:29:18.067734+00:00",
+  "counts": {
+    "commits": 225,
+    "issues": 5,
+    "pull_requests": 27,
+    "code_review": 1,
+    "total": 273,
+    "followers": 6
+  }
 }

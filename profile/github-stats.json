@@ -1,18 +1,18 @@
 {
   "username": "k1llbyt3",
-  "public_repos": 0,
-  "total_stars": 0,
-  "total_forks": 0,
-  "rolling_contributions": 0,
-  "active_days": 0,
-  "commits": 0,
-  "pull_requests": 0,
-  "issues": 0,
-  "code_reviews": 0,
+  "public_repos": 15,
+  "total_stars": 1,
+  "total_forks": 1,
+  "rolling_contributions": 273,
+  "active_days": 55,
+  "commits": 225,
+  "pull_requests": 27,
+  "issues": 5,
+  "code_reviews": 1,
   "top_languages": [
+    "JavaScript",
     "Python",
     "TypeScript",
-    "JavaScript",
-    "Java"
+    "Kotlin"
   ]
 }
