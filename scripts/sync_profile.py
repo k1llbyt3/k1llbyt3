@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from build_profile_animations import (
+    build_achievement_cards,
     build_activity_overview,
     build_banner_animation,
     build_contribution_animation,
@@ -25,6 +26,7 @@ from build_profile_animations import (
     build_intro_animation,
     build_repository_cards,
     build_terminal_animation,
+    build_toolbox_animation,
     build_wave_divider,
 )
 
@@ -82,7 +84,6 @@ def contribution_window(today: dt.date | None = None) -> tuple[dt.date, dt.date]
 
 
 def fetch_github_contributions(username: str, today: dt.date | None = None) -> tuple[dict[str, Any], dict[str, int]]:
-    """Fetch the official contribution calendar and four activity categories via GitHub GraphQL."""
     if not TOKEN:
         raise RuntimeError("GITHUB_TOKEN is unavailable; run this through the repository's GitHub Action.")
     start, end = contribution_window(today)
@@ -154,7 +155,6 @@ def fetch_github_contributions(username: str, today: dt.date | None = None) -> t
 
 
 def pinned_names_from_graphql(response: dict[str, Any], username: str) -> list[str]:
-    """Extract up to six owned repositories (including forks) in exact pinned order."""
     if response.get("errors"):
         raise RuntimeError("GitHub pinned repositories: " + "; ".join(str(e.get("message", "unknown")) for e in response["errors"]))
     user = response.get("data", {}).get("user")
@@ -171,7 +171,6 @@ def pinned_names_from_graphql(response: dict[str, Any], username: str) -> list[s
 
 
 def fetch_pinned_repositories(username: str) -> list[str]:
-    """Read the exact pinned-repository order from GitHub's public profile GraphQL field."""
     if not TOKEN:
         raise RuntimeError("GITHUB_TOKEN is unavailable; run this through the repository's GitHub Action.")
     query = """
@@ -191,7 +190,6 @@ def fetch_pinned_repositories(username: str) -> list[str]:
 
 
 def fetch_repositories(username: str) -> list[dict[str, Any]]:
-    """Fetch all owned public repositories including forks (never filter out pinned forks)."""
     encoded = urllib.parse.quote(username)
     raw = gh(f"/users/{encoded}/repos?type=owner&sort=updated&per_page=100")
     if not isinstance(raw, list):
@@ -372,8 +370,6 @@ class AchievementImageParser(HTMLParser):
 
 
 class PinnedRepositoryParser(HTMLParser):
-    """Read repository order from the pinned-project section of a public profile."""
-
     def __init__(self, username: str) -> None:
         super().__init__(convert_charrefs=True)
         self.username = username.casefold()
@@ -409,7 +405,6 @@ class PinnedRepositoryParser(HTMLParser):
 
 
 def fetch_public_profile_html(username: str, achievements: bool = False) -> str | None:
-    """Read GitHub's public profile page for pinned projects or earned badges."""
     suffix = "?tab=achievements" if achievements else ""
     try:
         data = request(f"https://github.com/{urllib.parse.quote(username)}{suffix}")
@@ -433,7 +428,6 @@ def select_featured_repositories(
     *,
     strict: bool = False,
 ) -> list[dict[str, Any]]:
-    """Return ONLY the exact pinned repositories in exact pinned order. Never substitute unpinned repos."""
     by_name = {str(repo.get("name", "")).casefold(): repo for repo in repositories}
     featured: list[dict[str, Any]] = []
     missing: list[str] = []
@@ -453,7 +447,6 @@ def select_featured_repositories(
 
 
 def fetch_actual_achievements(username: str, profile_html: str | list[str | None] | None = None) -> list[dict[str, str]] | None:
-    """Read official badge artwork from public GitHub profile views (modern cards + legacy paths)."""
     if profile_html is None:
         pages: list[str | None] = [
             fetch_public_profile_html(username, achievements=True),
@@ -488,31 +481,30 @@ def fetch_actual_achievements(username: str, profile_html: str | list[str | None
     return sorted(parser.badges.values(), key=lambda badge: badge["name"].casefold())
 
 
-def achievement_markup(badges: list[dict[str, str]]) -> str:
-    """Render earned badges with their real names and tiers, or a direct GitHub link if none are parsed."""
+def achievement_markup(badges: list[dict[str, str]], version_stamp: str = "20261214") -> str:
     if not badges:
         profile_url = "https://github.com/" + urllib.parse.quote(USERNAME) + "?tab=achievements"
         return (
-            '<p align="center"><sub>No public achievements are currently visible. '
-            f'<a href="{html.escape(profile_url, quote=True)}">View achievements on GitHub</a>'
-            "</sub></p>"
+            '<p align="center"><a href="' + html.escape(profile_url, quote=True) + '">'
+            "<strong>VIEW ACHIEVEMENTS ON GITHUB &nbsp;→</strong></a></p>"
         )
     cells = []
-    for badge in badges:
+    for index, badge in enumerate(badges, start=1):
         name = html.escape(badge.get("name") or badge.get("slug") or "Achievement", quote=True)
-        tier = html.escape((badge.get("tier") or "").strip())
-        img_url = html.escape(badge["url"], quote=True)
         detail_url = html.escape(
             badge.get("detail_url") or f"https://github.com/{urllib.parse.quote(USERNAME)}?tab=achievements",
             quote=True,
         )
-        caption = f"<strong>{name}</strong>" + (f"<br/><sub>{tier}</sub>" if tier else "")
+        local_card = f"profile/achievements/badge-{index:02d}.png?v={version_stamp}"
         cells.append(
-            f'<td align="center" width="132">'
-            f'<a href="{detail_url}"><img src="{img_url}" alt="{name}" title="{name}" width="72" /></a>'
-            f"<br/>{caption}</td>"
+            f'<td align="center" valign="top" width="210">'
+            f'<a href="{detail_url}"><img src="{local_card}" alt="{name}" title="{name}" width="200" /></a>'
+            f"</td>"
         )
-    return "<table>\n<tr>" + "".join(cells) + "</tr>\n</table>"
+    rows = []
+    for idx in range(0, len(cells), 3):
+        rows.append("<tr>" + "".join(cells[idx:idx + 3]) + "</tr>")
+    return '<table align="center">\n' + "\n".join(rows) + "\n</table>"
 
 
 def featured_markup(featured_repositories: list[dict[str, Any]], version_stamp: str, total_count: int) -> str:
@@ -545,7 +537,6 @@ def compute_github_stats(
     contributions: dict[str, Any],
     activity: dict[str, Any],
 ) -> dict[str, Any]:
-    """Compute real aggregate GitHub profile stats from fetched repositories and GraphQL counts."""
     total_stars = sum(int(r.get("stars") or 0) for r in repositories)
     total_forks = sum(int(r.get("forks") or 0) for r in repositories)
     days = contributions.get("contributions") or []
@@ -610,6 +601,7 @@ def update_asset_versions(text: str, version_stamp: str) -> str:
         "profile/github-stats.gif",
         "assets/intro-typewriter.gif",
         "assets/terminal-note.gif",
+        "assets/toolbox-terminal.gif",
         "assets/footer-endcap.gif",
         "assets/wave-divider.png",
     ] + [f"profile/repositories/repo-{i:02d}.gif" for i in range(1, 7)]
@@ -632,8 +624,6 @@ def refresh_checksums() -> None:
             continue
         relative = path.relative_to(ROOT)
         if ".git" in relative.parts or "__pycache__" in relative.parts or path.suffix == ".pyc":
-            continue
-        if relative.name in {"apply_updates.bat", "apply_all_updates.py"}:
             continue
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         entries.append(f"{digest}  ./{relative.as_posix()}")
@@ -718,13 +708,15 @@ def main() -> None:
         badges = existing_badges
     elif badges is not None:
         write_json(badge_path, {"source": "public_github_profile_html", "badges": [], "checked_at": now.isoformat()})
-    readme = replace_marker(readme, "ACHIEVEMENTS", achievement_markup(badges))
+    build_achievement_cards(badges)
+    readme = replace_marker(readme, "ACHIEVEMENTS", achievement_markup(badges, version_stamp))
 
     quote = quote_for_day(today)
     write_json(PROFILE / "quote.json", {"date": today.isoformat(), "quote": quote})
     build_banner_animation()
     build_intro_animation()
     build_terminal_animation(quote)
+    build_toolbox_animation()
     build_footer_animation()
     build_wave_divider()
     readme = replace_marker(readme, "TERMINAL_NOTE", quote_markup(quote, version_stamp))

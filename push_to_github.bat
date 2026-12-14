@@ -9,6 +9,8 @@ if errorlevel 1 (
 )
 git status
 git add -A
-git commit -m "Update profile README, stats, achievements, and animations"
+git commit -m "Update profile animations, typography, toolbox, and achievements"
 git push origin main
+echo.
+echo Pushed! Open https://github.com/k1llbyt3/k1llbyt3/actions and click "Update profile" -^> "Run workflow" to pull live GitHub stats, achievements, and activity data.
 pause

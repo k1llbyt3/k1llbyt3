@@ -27,6 +27,7 @@ REQUIRED = [
     "assets/banner.gif",
     "assets/intro-typewriter.gif",
     "assets/terminal-note.gif",
+    "assets/toolbox-terminal.gif",
     "assets/footer-endcap.gif",
     "profile/contributions.json",
     "profile/contributions.gif",
@@ -54,6 +55,8 @@ if "profile/activity-overview-animated.gif" not in README:
     ERRORS.append("README must reference profile/activity-overview-animated.gif")
 if "assets/banner.gif" not in README:
     ERRORS.append("README must reference animated assets/banner.gif")
+if "assets/toolbox-terminal.gif" not in README:
+    ERRORS.append("README must reference animated assets/toolbox-terminal.gif")
 
 sys.path.insert(0, str(ROOT / "scripts"))
 try:
@@ -82,7 +85,7 @@ try:
     )
     if "pull-shark" not in parser.badges or parser.badges["pull-shark"]["tier"] != "x2":
         ERRORS.append("Achievement parser did not extract modern achievement-card badge and tier")
-    if "View achievements on GitHub" not in achievement_markup([]):
+    if "tab=achievements" not in achievement_markup([]):
         ERRORS.append("Empty achievements state should link to the public Achievements page")
 
     with tempfile.TemporaryDirectory() as tmp:
