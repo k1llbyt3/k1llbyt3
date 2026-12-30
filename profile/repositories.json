@@ -1,6 +1,6 @@
 {
   "username": "k1llbyt3",
-  "updated_at": "2026-12-29T10:55:59.449345+00:00",
+  "updated_at": "2026-12-30T10:42:49.421633+00:00",
   "public_repository_count": 15,
   "featured_order_source": "github_graphql_pinned_order",
   "pinned_names_detected": [
@@ -12,6 +12,21 @@
     "AlgoTix"
   ],
   "repositories": [
+    {
+      "name": "KindConnect",
+      "full_name": "k1llbyt3/KindConnect",
+      "url": "https://github.com/k1llbyt3/KindConnect",
+      "description": "KindConnect is an AI-assisted NGO crisis intelligence and resource coordination platform featuring explainable urgency assessment, intelligent volunteer matching, geospatial incident analysis, resource allocation and evidence-based impact reporting.",
+      "language": "JavaScript",
+      "stars": 1,
+      "forks": 0,
+      "fork": false,
+      "archived": false,
+      "pushed_at": "2026-12-30T08:05:56Z",
+      "updated_at": "2026-12-30T08:50:23Z",
+      "default_branch": "main",
+      "size_kb": 751
+    },
     {
       "name": "CodeLens",
       "full_name": "k1llbyt3/CodeLens",
@@ -26,21 +41,6 @@
       "updated_at": "2026-11-08T16:58:54Z",
       "default_branch": "master",
       "size_kb": 985
-    },
-    {
-      "name": "KindConnect",
-      "full_name": "k1llbyt3/KindConnect",
-      "url": "https://github.com/k1llbyt3/KindConnect",
-      "description": "KindConnect is an AI-powered NGO resource coordination and emergency triage platform featuring intelligent volunteer matching, crisis analysis, resource planning, burnout detection, and automated impact report generation using Gemini AI and Firebase.",
-      "language": "JavaScript",
-      "stars": 1,
-      "forks": 0,
-      "fork": false,
-      "archived": false,
-      "pushed_at": "2026-04-28T14:05:27Z",
-      "updated_at": "2026-10-20T14:13:27Z",
-      "default_branch": "main",
-      "size_kb": 653
     },
     {
       "name": "AlgoTix",
@@ -303,16 +303,16 @@
       "name": "KindConnect",
       "full_name": "k1llbyt3/KindConnect",
       "url": "https://github.com/k1llbyt3/KindConnect",
-      "description": "KindConnect is an AI-powered NGO resource coordination and emergency triage platform featuring intelligent volunteer matching, crisis analysis, resource planning, burnout detection, and automated impact report generation using Gemini AI and Firebase.",
+      "description": "KindConnect is an AI-assisted NGO crisis intelligence and resource coordination platform featuring explainable urgency assessment, intelligent volunteer matching, geospatial incident analysis, resource allocation and evidence-based impact reporting.",
       "language": "JavaScript",
       "stars": 1,
       "forks": 0,
       "fork": false,
       "archived": false,
-      "pushed_at": "2026-04-28T14:05:27Z",
-      "updated_at": "2026-10-20T14:13:27Z",
+      "pushed_at": "2026-12-30T08:05:56Z",
+      "updated_at": "2026-12-30T08:50:23Z",
       "default_branch": "main",
-      "size_kb": 653
+      "size_kb": 751
     },
     {
       "name": "AlgoTix",
